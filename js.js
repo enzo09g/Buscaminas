@@ -1,21 +1,66 @@
+const presets = {
+    principiante: { columnas: 9, filas: 9, minas: 10 },
+    intermedio: { columnas: 16, filas: 16, minas: 40 },
+    experto: { columnas: 30, filas: 15, minas: 99 }
+};
+
+const juego = {
+    minas: 99,
+    banderas: 0,
+    estado: "Listo",
+    segundos: 0,
+    tiempoIniciado: false,
+    intervaloTiempo: null
+};
+
 document.addEventListener('DOMContentLoaded', () => {
-    const btnCrearTablero = document.getElementById('boton');
-    btnCrearTablero.addEventListener('click', crearYVaciarTablero)
+    const formulario = document.getElementById('config-form');
+    const botonesPreset = Array.from(document.getElementsByClassName('preset-button'));
+    const inputs = Array.from(document.getElementsByClassName('inputs'));
+
+    formulario.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        crearYVaciarTablero();
+    });
+
+    botonesPreset.forEach((boton) => {
+        boton.addEventListener('click', () => {
+            aplicarPreset(boton.dataset.preset);
+            marcarPresetActivo(boton.dataset.preset);
+            limpiarMensaje();
+            crearYVaciarTablero();
+        });
+    });
+
+    inputs.forEach((input) => {
+        input.addEventListener('input', () => {
+            marcarPresetActivo();
+            limpiarMensaje();
+            detenerTiempo();
+            prepararHud(tomarNumeros(), "Listo");
+        });
+    });
+
+    crearYVaciarTablero();
 })
 
 function crearYVaciarTablero() {
     console.clear()
     const contenedor = document.querySelector('#contenedor');
-    contenedor.firstChild ? contenedor.firstChild.remove() : contenedor;
+    contenedor.replaceChildren();
+    removerEventosGlobales();
 
     const numeros = tomarNumeros();
+    const resultadoValidacion = validacion(numeros.filas, numeros.columnas, numeros.minas);
 
-    if (validacion(numeros.filas, numeros.columnas, numeros.minas)) {
+    if (resultadoValidacion.ok) {
         const tablero = crearTableroHtml(numeros.filas, numeros.columnas, numeros.minas);
         contenedor.appendChild(tablero)
+        limpiarMensaje();
+        prepararHud(numeros, "Jugando");
         agregarEventos(numeros);
     } else {
-        validacionError()
+        validacionError(resultadoValidacion.mensaje)
     }
 
 }
@@ -23,9 +68,9 @@ function crearYVaciarTablero() {
 
 function tomarNumeros() {
     let tablero = {
-        filas: document.getElementById('filas').value,
-        columnas: document.getElementById('columnas').value,
-        minas: document.getElementById('minas').value
+        filas: parseInt(document.getElementById('filas').value, 10),
+        columnas: parseInt(document.getElementById('columnas').value, 10),
+        minas: parseInt(document.getElementById('minas').value, 10)
     }
     return tablero
 }
@@ -33,6 +78,9 @@ function tomarNumeros() {
 const crearTableroHtml = (filas, columnas, minas) => {
     let numeroCasilla = 1;
     const tablero = document.createElement('div');
+    tablero.classList.add('tablero');
+    tablero.setAttribute('role', 'grid');
+    tablero.setAttribute('aria-label', `${filas} filas por ${columnas} columnas, ${minas} minas`);
 
     const arrayMinas = crearYAsignarMinas(filas, columnas, minas);
 
@@ -49,6 +97,7 @@ const crearTableroHtml = (filas, columnas, minas) => {
 const crearFila = (columnas, numeroCasilla, arrayMinas, filas) => {
     const fila = document.createElement('div');
     fila.classList.add('filas')
+    fila.setAttribute('role', 'row');
 
     for (let i = 1; i <= columnas; i++) {
 
@@ -123,6 +172,9 @@ const crearCasilla = (numeroCasilla, arrayMinas, columnas, filas) => {
     casilla.classList.add("boton")
     casilla.classList.add("boton_closed")
     casilla.classList.add("casilla")
+    casilla.setAttribute('role', 'button');
+    casilla.setAttribute('tabindex', '0');
+    casilla.setAttribute('aria-label', `Casilla ${numeroCasilla} cerrada`);
 
 
     return casilla
@@ -162,15 +214,158 @@ function asignarMinas(arrayCasillas, numeroDeMinas) {
 }
 
 const validacion = (filas, columnas, minas) => {
-    let casillasMayorAMinas = filas * columnas >= minas;
-    let filasYColumnasMayorA0 = false;
-    filas > 0 && columnas > 0 && minas > 0 ? filasYColumnasMayorA0 = true : filasYColumnasMayorA0 = false;
+    if (!Number.isInteger(filas) || !Number.isInteger(columnas) || !Number.isInteger(minas)) {
+        return { ok: false, mensaje: "Completa filas, columnas y minas con numeros validos." };
+    }
 
-    return (casillasMayorAMinas && filasYColumnasMayorA0)
+    if (filas < 2 || columnas < 2) {
+        return { ok: false, mensaje: "El tablero necesita al menos 2 filas y 2 columnas." };
+    }
+
+    if (filas > 100 || columnas > 100) {
+        return { ok: false, mensaje: "El máximo permitido es 100 filas y 100 columnas." };
+    }
+
+    if (minas < 1) {
+        return { ok: false, mensaje: "Agrega al menos 1 mina." };
+    }
+
+    if (minas >= filas * columnas) {
+        return { ok: false, mensaje: "Las minas deben ser menos que la cantidad de casillas." };
+    }
+
+    return { ok: true, mensaje: "" };
 }
 
-function validacionError() {
-    alert("Ingrese numeros validos")
+function validacionError(mensaje) {
+    mostrarMensaje(mensaje);
+    detenerTiempo();
+    juego.segundos = 0;
+    prepararHud(tomarNumeros(), "Config invalida");
+}
+
+function aplicarPreset(nombrePreset) {
+    const preset = presets[nombrePreset];
+    if (!preset) {
+        return;
+    }
+
+    document.getElementById('columnas').value = preset.columnas;
+    document.getElementById('filas').value = preset.filas;
+    document.getElementById('minas').value = preset.minas;
+}
+
+function marcarPresetActivo(nombrePreset) {
+    const botonesPreset = Array.from(document.getElementsByClassName('preset-button'));
+
+    botonesPreset.forEach((boton) => {
+        boton.classList.toggle('is-active', boton.dataset.preset === nombrePreset);
+    });
+}
+
+function mostrarMensaje(mensaje) {
+    const elementoMensaje = document.getElementById('mensaje');
+    if (elementoMensaje) {
+        elementoMensaje.textContent = mensaje;
+    }
+}
+
+function limpiarMensaje() {
+    mostrarMensaje("");
+}
+
+function prepararHud(numeros, estado) {
+    juego.minas = Number.isInteger(numeros.minas) ? numeros.minas : 0;
+    juego.estado = estado || juego.estado;
+    if (estado === "Listo" || estado === "Jugando") {
+        detenerTiempo();
+        juego.tiempoIniciado = false;
+        juego.segundos = 0;
+    }
+    actualizarHud();
+}
+
+function actualizarHud(estado) {
+    if (estado) {
+        juego.estado = estado;
+    }
+
+    juego.banderas = document.getElementsByClassName('boton_flag').length;
+
+    const minas = document.getElementById('hud-minas');
+    const banderas = document.getElementById('hud-banderas');
+    const restantes = document.getElementById('hud-restantes');
+    const tiempo = document.getElementById('hud-tiempo');
+    const panel = document.querySelector('.game-panel');
+
+    if (!minas || !banderas || !restantes || !tiempo || !panel) {
+        return;
+    }
+
+    minas.textContent = juego.minas;
+    banderas.textContent = juego.banderas;
+    restantes.textContent = juego.minas - juego.banderas;
+    tiempo.textContent = String(juego.segundos).padStart(3, "0");
+
+    panel.classList.toggle('is-won', juego.estado === "Ganaste");
+    panel.classList.toggle('is-lost', juego.estado === "Perdiste");
+}
+
+function iniciarTiempo() {
+    if (juego.tiempoIniciado || juego.estado === "Ganaste" || juego.estado === "Perdiste") {
+        return;
+    }
+
+    juego.tiempoIniciado = true;
+    actualizarHud();
+
+    juego.intervaloTiempo = setInterval(() => {
+        juego.segundos++;
+        actualizarHud();
+    }, 1000);
+}
+
+function detenerTiempo() {
+    if (juego.intervaloTiempo) {
+        clearInterval(juego.intervaloTiempo);
+        juego.intervaloTiempo = null;
+    }
+}
+
+function actualizarEtiquetaCasilla(casilla) {
+    if (!casilla || !casilla.classList.contains('casilla')) {
+        return;
+    }
+
+    let estado = "abierta";
+
+    if (casilla.classList.contains('boton_flag')) {
+        estado = "marcada con bandera";
+    } else if (casilla.classList.contains('boton_closed')) {
+        estado = "cerrada";
+    } else if (casilla.classList.contains('boton_mine') || casilla.classList.contains('boton_9')) {
+        estado = "mina";
+    } else if (casilla.dataset.nMinas) {
+        estado = `${casilla.dataset.nMinas} minas cercanas`;
+    }
+
+    casilla.setAttribute('aria-label', `Casilla ${casilla.dataset.numero} ${estado}`);
+}
+
+function removerEventosGlobales() {
+    document.removeEventListener('mousedown', eventoDeClicks);
+    document.removeEventListener('mouseup', eventoDeClicks);
+}
+
+function alternarBandera(casilla) {
+    if (!casilla.classList.contains('boton_closed')) {
+        return;
+    }
+
+    iniciarTiempo();
+    casilla.classList.toggle('boton_flag');
+    actualizarEtiquetaCasilla(casilla);
+    actualizarHud("Jugando");
 }
 
 function agregarEventos(numeros) {
@@ -181,6 +376,7 @@ function agregarEventos(numeros) {
         casilla.addEventListener('mouseout', eventoDeClicks);
         casilla.addEventListener('mouseover', eventoDeClicks);
         casilla.addEventListener('contextmenu', eventoDeClicks);
+        casilla.addEventListener('keydown', eventoTecladoCasilla);
     })
     document.addEventListener('mousedown', eventoDeClicks);
     document.addEventListener('mouseup', eventoDeClicks)
@@ -191,11 +387,34 @@ function agregarEventos(numeros) {
     })
 }
 
-function eventoMouseDown(event, casillas, numeros) {
-    if (event.button == 2 && event.target.classList.contains('boton_closed')) {
-        event.target.classList.toggle('boton_flag')
+function eventoTecladoCasilla(event) {
+    if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        iniciarTiempo();
+        chequearAlRededor(null, event.currentTarget);
+        actualizarEtiquetaCasilla(event.currentTarget);
+        if (juego.estado !== "Ganaste" && juego.estado !== "Perdiste") {
+            actualizarHud("Jugando");
+        }
     }
+
+    if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        alternarBandera(event.currentTarget);
+    }
+}
+
+function eventoMouseDown(event, casillas, numeros) {
+    if (!event.target.classList.contains('casilla')) {
+        return;
+    }
+
+    if (event.button == 2 && event.target.classList.contains('boton_closed')) {
+        alternarBandera(event.target);
+    }
+
     if (event.button == 0 && !event.target.classList.contains('boton_flag')) {
+        iniciarTiempo();
         if (event.target.classList.contains('casilla')) {
             event.target.classList.add('boton_pressed')
         }
@@ -211,6 +430,10 @@ function eventoMouseDown(event, casillas, numeros) {
 function eventoMouseUp(event, casillas, numeros) {
     mouseDown = false;
 
+    if (!event.target.classList.contains('casilla')) {
+        return;
+    }
+
     let minas = chequearMinas(event.target, casillas, numeros)
     let array = sinMinas(event.target, minas.array)
     marcarCasillasPresionadas(array)
@@ -218,6 +441,10 @@ function eventoMouseUp(event, casillas, numeros) {
 
     if (event.button == 0 && !event.target.classList.contains('boton_flag')) {
         event.target.click()
+        actualizarEtiquetaCasilla(event.target);
+        if (juego.estado !== "Ganaste" && juego.estado !== "Perdiste") {
+            actualizarHud("Jugando");
+        }
     }
     if (event.target.dataset.nMinas && minas.banderas) {
         if (event.target.dataset.nMinas == minas.banderas)
@@ -226,6 +453,10 @@ function eventoMouseUp(event, casillas, numeros) {
 }
 
 function eventoMouseOut(event, casillas, numeros) {
+    if (!event.target.classList.contains('casilla')) {
+        return;
+    }
+
     if (mouseDown) {
         if (event.target.classList.contains('boton_pressed')) {
             event.target.classList.remove('boton_pressed')
@@ -238,6 +469,10 @@ function eventoMouseOut(event, casillas, numeros) {
 }
 
 function eventoMouseOver(event, casillas, numeros) {
+    if (!event.target.classList.contains('casilla')) {
+        return;
+    }
+
     if (mouseDown) {
         if (!(event.target.classList.contains('boton_pressed'))) {
             event.target.classList.add('boton_pressed')
@@ -296,11 +531,22 @@ function quitarEventos(objetivo) {
         objetivo.removeEventListener('mouseout', eventoDeClicks)
         objetivo.removeEventListener('mouseover', eventoDeClicks)
         objetivo.removeEventListener('contextmenu', eventoDeClicks)
+        objetivo.removeEventListener('keydown', eventoTecladoCasilla)
     }
+}
+
+function bloquearEventosCasilla(objetivo) {
+    objetivo.removeEventListener('click', generarChequeo);
+    objetivo.removeEventListener('mouseout', eventoDeClicks);
+    objetivo.removeEventListener('mouseover', eventoDeClicks);
+    objetivo.removeEventListener('contextmenu', eventoDeClicks);
+    objetivo.removeEventListener('keydown', eventoTecladoCasilla);
+    objetivo.removeAttribute('tabindex');
 }
 
 function parche(evento) {
     evento.classList.remove('boton_closed')
+    actualizarEtiquetaCasilla(evento);
 }
 
 function chequearAlRededor(evento, casillaCondicion) {
@@ -316,6 +562,7 @@ function functionCasillaCondicion(evento, casillaCondicion) {
     let target = event[evento] || casillaCondicion
     let estadoDelJuego = false;
     if (!target.classList.contains('boton_flag')) {
+        iniciarTiempo();
 
         parche(target)
 
@@ -637,6 +884,7 @@ function chequearEste(evento, casillas) {
 function colocarNumero(evento, minas) {
     evento.classList.add(`boton_${minas}`)
     evento.dataset.nMinas = minas
+    actualizarEtiquetaCasilla(evento);
 }
 
 function sinMinas(evento, array) {
@@ -670,6 +918,7 @@ function expansion(array, minas, banderas) {
 }
 
 function explosion(evento) {
+    detenerTiempo();
     document.removeEventListener('mousedown', eventoDeClicks)
     document.removeEventListener('mouseup', eventoDeClicks)
     const casillas = Array.from(document.getElementsByClassName('casilla'))
@@ -680,10 +929,13 @@ function explosion(evento) {
             elemento.classList.add('boton_wrong')
         }
         elemento.dataset.mina == "true" ? elemento.classList.add('boton_mine') : elemento.dataset.mina
-        quitarEventos(elemento)
+        bloquearEventosCasilla(elemento)
+        actualizarEtiquetaCasilla(elemento)
     })
     evento.classList.remove('boton_mine')
     evento.classList.add('boton_9')
+    actualizarEtiquetaCasilla(evento)
+    actualizarHud("Perdiste");
 }
 
 
@@ -698,17 +950,20 @@ function finDePartida(minas, boolean) {
 }
 
 function victoria() {
+    detenerTiempo();
     const casillas = Array.from(document.getElementsByClassName('casilla'));
+    document.removeEventListener('mouseup', eventoDeClicks);
+    document.removeEventListener('mousedown', eventoDeClicks);
 
     casillas.forEach(elemento => {
-        quitarEventos(elemento);
-        document.removeEventListener('mouseup', eventoDeClicks);
-        document.removeEventListener('mousedown', eventoDeClicks);
+        bloquearEventosCasilla(elemento);
         if (elemento.classList.contains('boton_closed')) {
             elemento.classList.remove('boton_closed');
             elemento.classList.add('boton_flag');
         }
+        actualizarEtiquetaCasilla(elemento);
     })
+    actualizarHud("Ganaste");
 }
 
 

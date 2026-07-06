@@ -1,37 +1,78 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BUSCAMINAS</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Buscaminas</title>
+  <link rel="icon" href="imagenes/mine_black.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilos.css">
 </head>
 
 <body>
-
-  <header>
-    <h1>SEGUNDA VERSION DE MI BUSCAMINAS</h1>
+  <header class="app-header">
+    <h1>Buscaminas</h1>
   </header>
 
-  <main>
-    <h3>Diseñe su tablero</h3>
-    <label for="columnas">Ingrese las Columnas
-      <input class="inputs" min="2" max="100" id="columnas" type="number" value="30">
-    </label>
-    <label for="filas">Ingrese las Filas
-      <input class="inputs" min="2" max="100" id="filas" type="number" value="15">
-    </label>
-    <label for="filas">Ingrese la cantidad de minas
-      <input class="inputs" min="" max="" id="minas" type="number" value="99">
-    </label>
-    <button id="boton">Crear Tablero</button>
-    <div id="contenedor">
+  <main class="app-shell">
+    <section class="control-panel" aria-labelledby="config-title">
+      <div class="panel-heading">
+        <h2 id="config-title">Configurar tablero</h2>
+        <p id="mensaje" class="status-message" aria-live="polite"></p>
+      </div>
 
-    </div>
+      <div class="preset-group" aria-label="Presets de tablero">
+        <button class="preset-button" type="button" data-preset="principiante">Principiante</button>
+        <button class="preset-button" type="button" data-preset="intermedio">Intermedio</button>
+        <button class="preset-button is-active" type="button" data-preset="experto">Experto</button>
+      </div>
+
+      <form class="config-form" id="config-form">
+        <label class="field" for="columnas">
+          <span>Columnas</span>
+          <input class="inputs" min="2" max="100" id="columnas" name="columnas" type="number" inputmode="numeric" value="30" autocomplete="off">
+        </label>
+        <label class="field" for="filas">
+          <span>Filas</span>
+          <input class="inputs" min="2" max="100" id="filas" name="filas" type="number" inputmode="numeric" value="15" autocomplete="off">
+        </label>
+        <label class="field" for="minas">
+          <span>Minas</span>
+          <input class="inputs" min="1" max="9999" id="minas" name="minas" type="number" inputmode="numeric" value="99" autocomplete="off">
+        </label>
+        <button class="primary-button" id="boton" type="submit">Crear tablero</button>
+      </form>
+    </section>
+
+    <section class="game-panel" aria-label="Partida">
+      <div class="hud" aria-live="polite">
+        <div class="hud-item">
+          <span>Minas</span>
+          <strong id="hud-minas">99</strong>
+        </div>
+        <div class="hud-item">
+          <span>Banderas</span>
+          <strong id="hud-banderas">0</strong>
+        </div>
+        <div class="hud-item">
+          <span>Restantes</span>
+          <strong id="hud-restantes">99</strong>
+        </div>
+        <div class="hud-item">
+          <span>Tiempo</span>
+          <strong id="hud-tiempo">000</strong>
+        </div>
+      </div>
+
+      <div class="board-frame">
+        <div id="contenedor" aria-label="Tablero de Buscaminas"></div>
+      </div>
+    </section>
   </main>
-
-
 
   <script src="js.js"></script>
 </body>
